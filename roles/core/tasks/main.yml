@@ -29,6 +29,7 @@
     special_time: hourly
     job: "{{ core.ansible_command }}"
   become: no
+  when: not (core_use_systemd | default(false))
 
 - name: Run Ansible at boot
   cron:
@@ -36,3 +37,4 @@
     special_time: reboot
     job: "{{ core.ansible_command }}"
   become: no
+  when: not (core_use_systemd | default(false))

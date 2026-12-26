@@ -12,6 +12,44 @@ or
 
 Edit encrypted vars: `ansible-vault edit vars/vault.yml`
 
+Docker recovery on klaxon
+-------------------------
+
+Docker waits for the USB filesystem at `/data` and restarts the running
+containers with `unless-stopped`. The enabled `ansible-ops.timer` runs two
+minutes after activation at boot and at minute 17 of every hour. It replaces
+the old root and vlad Ansible cron jobs. The certificate renewal job stays in
+root's crontab.
+
+Use the same service for manual recovery. It converges the container roles
+using cached images, downloading only missing images. It also starts managed
+containers that were stopped by hand.
+
+```sh
+sudo systemctl start ansible-ops.service
+systemctl list-timers ansible-ops.timer
+sudo journalctl -u ansible-ops.service -n 80
+```
+
+During a maintenance window, run the separate upgrade service. It can restart
+Docker and recreate containers. It upgrades Docker, refreshes images and
+prunes stopped containers, dangling images and build cache after deployment
+succeeds. Both services lock the checkout so maintenance and recovery run
+one at a time.
+
+```sh
+sudo systemctl start ansible-ops-maintenance.service
+sudo journalctl -u ansible-ops-maintenance.service -n 80
+```
+
+To install or update this setup on an existing klaxon deployment, run from
+`/home/vlad/ops/ansible` with `/data` mounted.
+
+```sh
+flock . ansible-playbook --vault-password-file /home/vlad/ops/vault_pass.txt main.yml \
+  --tags docker_mount,containers,ops_schedule --skip-tags arr_settings
+```
+
 Troubleshooting
 ---------------
 
@@ -95,9 +133,9 @@ rollback; they are no longer current after cutover. Backups must now include
 /srv/media-config. Do not simply remount the old copies after substantial use:
 stop the service and sync its current SSD data back first, or restore a backup.
 
-The targeted migration does not pull new images. A subsequent normal full
-playbook retains its existing image-update behavior. To reconcile settings
-manually after migration:
+The targeted migration and regular klaxon runs use cached images when
+available. Use the maintenance service above to refresh them. To reconcile
+settings manually after migration:
 
     sudo env MEDIA_CONFIG_ROOT=/srv/media-config /usr/local/sbin/reconcile-media
     sudo env MEDIA_CONFIG_ROOT=/srv/media-config /usr/local/sbin/reconcile-media --plex-only

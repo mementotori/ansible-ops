@@ -76,9 +76,16 @@
   gather_facts: yes
   become: true
   hosts: klaxon
+  module_defaults:
+    community.docker.docker_container:
+      restart_policy: unless-stopped
   vars_files:
     - vars/vault_east.yml
   vars:
+    core_use_systemd: true
+    docker_maintenance: false
+    docker_required_mount: /data
+    downloaders_pull_images: "{{ docker_maintenance | bool }}"
     downloaders_optimizations_enabled: true
     media_config_root: /srv/media-config
     media_incomplete_root: /srv/media-downloads
@@ -109,9 +116,12 @@
   roles:
     - core
     - betterstack
-    - docker
-    - downloaders
-    - plex
+    - role: docker
+      tags: [docker]
+    - role: downloaders
+      tags: [containers]
+    - role: plex
+      tags: [containers]
     - router
     - tailscale
   pre_tasks:
@@ -125,3 +135,16 @@
       src: '/dev/disk/by-partlabel/Klaxon_USB_1'
       fstype: ext4
       state: mounted
+  post_tasks:
+    - name: Prune after successful Docker maintenance
+      import_role:
+        name: docker
+        tasks_from: prune
+      when: docker_maintenance | bool
+      tags: [docker]
+
+    - name: Schedule recovery once the stack has been deployed
+      import_role:
+        name: core
+        tasks_from: systemd
+      tags: [ops_schedule]

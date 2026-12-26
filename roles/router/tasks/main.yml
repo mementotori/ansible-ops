@@ -2,12 +2,14 @@
 
 - name: Pihole
   import_tasks: pihole.yml
+  tags: [containers]
 
 - name: Haproxy container
+  tags: [containers]
   docker_container:
     name: haproxy
     image: 'haproxy:alpine'
-    pull: yes
+    pull: "{{ docker_maintenance | default(true) | bool }}"
     state: started
     volumes:
       - /data/docker/haproxy/config:/usr/local/etc/haproxy
@@ -20,10 +22,11 @@
       net.ipv4.ip_unprivileged_port_start: 0
 
 - name: DDNS container
+  tags: [containers]
   docker_container:
     name: ddns
     image: oznu/cloudflare-ddns
-    pull: yes
+    pull: "{{ docker_maintenance | default(true) | bool }}"
     state: started
     env:
       API_KEY: "{{ ddns.cloudflare_api_key }}"

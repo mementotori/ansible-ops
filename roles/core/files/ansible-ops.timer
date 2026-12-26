@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Ansible recovery after boot and hourly
+
+[Timer]
+OnActiveSec=2min
+OnCalendar=*-*-* *:17:00
+
+[Install]
+WantedBy=timers.target

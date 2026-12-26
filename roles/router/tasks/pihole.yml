@@ -9,7 +9,7 @@
   docker_container:
     name: pihole
     image: pihole/pihole
-    pull: yes
+    pull: "{{ docker_maintenance | default(true) | bool }}"
     state: started
     volumes:
       - /data/docker/pihole/etc/pihole:/etc/pihole

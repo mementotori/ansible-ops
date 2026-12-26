@@ -241,7 +241,7 @@
   docker_container:
     name: unpackerr
     image: golift/unpackerr
-    pull: yes
+    pull: "{{ downloaders_pull_images }}"
     state: started
     user: "{{ sabnzb_user.uid }}:{{ sabnzb_user.group }}"
     volumes:

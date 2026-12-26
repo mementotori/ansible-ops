@@ -8,17 +8,42 @@
       - curl
       - gnupg2
       - software-properties-common
-    state: latest
+    state: "{{ 'latest' if docker_maintenance | default(true) | bool else 'present' }}"
 
 # Install the correct repo per distro
 - include_tasks: "{{ ansible_distribution }}.yml"
+
+- name: Configure Docker storage dependency
+  when: docker_required_mount is defined
+  tags: [docker_mount]
+  block:
+    - name: Create Docker systemd drop-in directory
+      file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        mode: '0755'
+
+    - name: Require the data filesystem before Docker starts
+      copy:
+        dest: /etc/systemd/system/docker.service.d/data.conf
+        mode: '0644'
+        content: |
+          [Unit]
+          RequiresMountsFor={{ docker_required_mount }}
+          AssertPathIsMountPoint={{ docker_required_mount }}
+      register: docker_mount_dependency
+
+    - name: Load Docker dependencies without restarting running containers
+      systemd:
+        daemon_reload: true
+      when: docker_mount_dependency.changed
 
 - name: Install Docker engine
   package:
     name:
       - docker-ce
       - docker-ce-cli
-    state: latest
+    state: "{{ 'latest' if docker_maintenance | default(true) | bool else 'present' }}"
 
 - name: Install Docker Python libs
   package:
@@ -26,8 +51,6 @@
       - python3-docker
 #      - docker-compose
 
-- name: Cleanup Docker cruft
-  community.docker.docker_prune:
-    containers: true
-    images: true
-    builder_cache: true
+- name: Clean up Docker on hosts with inline upgrades
+  import_tasks: prune.yml
+  when: docker_maintenance is not defined

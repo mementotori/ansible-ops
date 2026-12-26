@@ -1,0 +1,6 @@
+---
+- name: Prune stopped containers, dangling images and build cache
+  community.docker.docker_prune:
+    containers: true
+    images: true
+    builder_cache: true

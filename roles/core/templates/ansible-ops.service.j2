@@ -1,0 +1,14 @@
+[Unit]
+Description={{ item.description }}
+Wants=docker.service
+After=docker.service
+RequiresMountsFor={{ docker_required_mount }}
+AssertPathIsMountPoint={{ docker_required_mount }}
+
+[Service]
+Type=oneshot
+User=vlad
+WorkingDirectory={{ playbook_dir }}
+# Both services lock the same checkout, including manual systemctl starts.
+ExecStart=/usr/bin/flock --exclusive {{ playbook_dir }} {{ core.ansible_command }} {{ item.arguments }}
+TimeoutStartSec=45min

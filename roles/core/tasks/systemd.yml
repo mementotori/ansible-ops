@@ -1,0 +1,35 @@
+---
+- name: Install the recovery and maintenance services
+  template:
+    src: ansible-ops.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: '0644'
+  loop:
+    - name: ansible-ops
+      description: Recover Docker services from local images
+      arguments: --tags containers --skip-tags arr_settings
+    - name: ansible-ops-maintenance
+      description: Upgrade Docker and refresh container images
+      arguments: --tags docker,containers -e docker_maintenance=true
+
+- name: Install the Ansible recovery timer
+  copy:
+    src: ansible-ops.timer
+    dest: /etc/systemd/system/ansible-ops.timer
+    mode: '0644'
+  register: recovery_timer
+
+- name: Enable Ansible recovery at boot and hourly
+  systemd:
+    name: ansible-ops.timer
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if recovery_timer.changed else 'started' }}"
+  when: not (ansible_check_mode and recovery_timer.changed)
+
+- name: Remove the duplicate Ansible schedules
+  cron:
+    user: "{{ item.0 }}"
+    name: "{{ item.1 }}"
+    state: absent
+  loop: "{{ ['root', 'vlad'] | product(['Run Ansible hourly', 'Run Ansible at boot']) | list }}"
